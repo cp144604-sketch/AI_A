@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">AI Reels</string>
+    <string name="channel_handle_default">@mr_parmar_2007-ch</string>
+    <string name="watermark_default">@mr_parmar_2007_</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="connect_youtube">Connect YouTube Channel</string>
+    <string name="approve_reel">Approve</string>
+    <string name="reject_reel">Reject</string>
+    <string name="edit_reel">Edit</string>
+    <string name="render_video">Render 9:16 MP4</string>
+    <string name="upload_youtube_short">Upload to YouTube Shorts</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "AI Reels",
+  "description": "AI-powered Gujarati Shayari Reels studio with video rendering, approval workflow, background music, and YouTube Shorts publishing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

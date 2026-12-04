@@ -1,0 +1,131 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Creator studio preferences, channel config, and notification schedule for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "channelHandle": { "type": "string", "description": "Target YouTube channel handle." },
+        "watermarkHandle": { "type": "string", "description": "Overlay watermark handle rendered on reels." },
+        "youtubeChannelId": { "type": "string", "description": "Connected YouTube channel ID." },
+        "youtubeChannelTitle": { "type": "string", "description": "Connected YouTube channel display title." },
+        "youtubeConnected": { "type": "boolean", "description": "Whether YouTube OAuth has been authorized." },
+        "dailyReelCount": { "type": "integer", "description": "Number of daily reels to generate (1 to 3)." },
+        "defaultDurationSec": { "type": "integer", "description": "Default reel length in seconds (15, 30, or 60)." },
+        "notificationsEnabled": { "type": "boolean", "description": "Whether daily ready notifications are enabled." },
+        "notificationHour": { "type": "integer", "description": "Preferred daily reminder hour (0-23)." },
+        "notificationMinute": { "type": "integer", "description": "Preferred daily reminder minute (0-59)." },
+        "aiOptimizationSummary": { "type": "string", "description": "Latest AI analytics recommendation summary." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId",
+        "channelHandle",
+        "watermarkHandle",
+        "youtubeConnected",
+        "dailyReelCount",
+        "defaultDurationSec",
+        "notificationsEnabled",
+        "notificationHour",
+        "notificationMinute",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReelItem": {
+      "title": "ReelItem",
+      "description": "A generated Gujarati Shayari Reel with design config, approval status, and YouTube performance metrics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "categoryId": { "type": "string", "description": "Shayari category identifier." },
+        "shayariText": { "type": "string", "description": "Original Gujarati Shayari text." },
+        "title": { "type": "string", "description": "YouTube Shorts title." },
+        "description": { "type": "string", "description": "YouTube Shorts description." },
+        "hashtags": { "type": "array", "description": "List of Shorts hashtags." },
+        "trendingTopic": { "type": "string", "description": "Discovered trending topic inspiration." },
+        "durationSec": { "type": "integer", "description": "Video duration in seconds (15, 30, or 60)." },
+        "backgroundTheme": { "type": "string", "description": "Selected visual theme key." },
+        "animationStyle": { "type": "string", "description": "Text animation preset key." },
+        "musicTrackId": { "type": "string", "description": "Selected instrumental music track ID." },
+        "musicVolume": { "type": "number", "description": "Background music volume from 0.0 to 1.0." },
+        "watermarkText": { "type": "string", "description": "Watermark text rendered in video." },
+        "subscribeOutro": { "type": "boolean", "description": "Whether to render subscribe animation at end." },
+        "localVideoPath": { "type": "string", "description": "Local rendered MP4 path on device." },
+        "status": {
+          "type": "string",
+          "enum": ["DRAFT", "PENDING_APPROVAL", "APPROVED", "REJECTED", "SCHEDULED", "PUBLISHED"],
+          "description": "Mandatory approval workflow status."
+        },
+        "scheduledPublishAt": { "type": "string", "description": "Optional ISO-8601 scheduled publish timestamp." },
+        "youtubeVideoId": { "type": "string", "description": "Published YouTube video ID." },
+        "viewsCount": { "type": "integer", "description": "YouTube views count." },
+        "likesCount": { "type": "integer", "description": "YouTube likes count." },
+        "commentsCount": { "type": "integer", "description": "YouTube comments count." },
+        "watchTimeMinutes": { "type": "number", "description": "YouTube estimated watch time in minutes." },
+        "avgRetentionPercent": { "type": "number", "description": "Average audience retention percentage." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId",
+        "categoryId",
+        "shayariText",
+        "title",
+        "description",
+        "hashtags",
+        "trendingTopic",
+        "durationSec",
+        "backgroundTheme",
+        "animationStyle",
+        "musicTrackId",
+        "musicVolume",
+        "watermarkText",
+        "subscribeOutro",
+        "status",
+        "viewsCount",
+        "likesCount",
+        "commentsCount",
+        "watchTimeMinutes",
+        "avgRetentionPercent",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UploadLog": {
+      "title": "UploadLog",
+      "description": "Audit log of reel rendering, approval decisions, and YouTube upload outcomes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "reelId": { "type": "string", "description": "Associated reel document ID." },
+        "reelTitle": { "type": "string", "description": "Title of the reel at log time." },
+        "action": {
+          "type": "string",
+          "enum": ["RENDER_SUCCESS", "APPROVED", "REJECTED", "UPLOAD_SUCCESS", "UPLOAD_SCHEDULED", "UPLOAD_FAILED"],
+          "description": "Logged workflow event type."
+        },
+        "youtubeVideoId": { "type": "string", "description": "YouTube video ID if uploaded." },
+        "message": { "type": "string", "description": "Human-readable log summary." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "reelId", "reelTitle", "action", "message", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Per-user AI Reels studio settings and YouTube channel metadata."
+    },
+    "/users/{userId}/reels/{reelId}": {
+      "schema": { "$ref": "#/entities/ReelItem" },
+      "description": "Per-user Gujarati Shayari Reels, approval status, and YouTube analytics."
+    },
+    "/users/{userId}/uploadLogs/{logId}": {
+      "schema": { "$ref": "#/entities/UploadLog" },
+      "description": "Per-user audit logs for approvals and YouTube uploads."
+    }
+  }
+}

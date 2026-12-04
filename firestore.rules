@@ -1,0 +1,210 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserSettings(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.channelHandle is string && data.channelHandle.size() >= 1 && data.channelHandle.size() <= 80 &&
+        data.watermarkHandle is string && data.watermarkHandle.size() >= 1 && data.watermarkHandle.size() <= 80 &&
+        (!('youtubeChannelId' in data) || (data.youtubeChannelId is string && data.youtubeChannelId.size() <= 128)) &&
+        (!('youtubeChannelTitle' in data) || (data.youtubeChannelTitle is string && data.youtubeChannelTitle.size() <= 120)) &&
+        data.youtubeConnected is bool &&
+        data.dailyReelCount is int && data.dailyReelCount >= 1 && data.dailyReelCount <= 3 &&
+        data.defaultDurationSec is int && data.defaultDurationSec in [15, 30, 60] &&
+        data.notificationsEnabled is bool &&
+        data.notificationHour is int && data.notificationHour >= 0 && data.notificationHour <= 23 &&
+        data.notificationMinute is int && data.notificationMinute >= 0 && data.notificationMinute <= 59 &&
+        (!('aiOptimizationSummary' in data) || (data.aiOptimizationSummary is string && data.aiOptimizationSummary.size() <= 2000));
+    }
+
+    function isValidReelItem(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 50 &&
+        data.shayariText is string && data.shayariText.size() >= 2 && data.shayariText.size() <= 1500 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+        data.description is string && data.description.size() <= 3000 &&
+        data.hashtags is list && data.hashtags.size() <= 15 && (data.hashtags.size() == 0 || data.hashtags[0] is string) &&
+        data.trendingTopic is string && data.trendingTopic.size() <= 200 &&
+        data.durationSec is int && data.durationSec in [15, 30, 60] &&
+        data.backgroundTheme is string && data.backgroundTheme.size() >= 1 && data.backgroundTheme.size() <= 50 &&
+        data.animationStyle is string && data.animationStyle.size() >= 1 && data.animationStyle.size() <= 50 &&
+        data.musicTrackId is string && data.musicTrackId.size() >= 1 && data.musicTrackId.size() <= 80 &&
+        data.musicVolume is number && data.musicVolume >= 0.0 && data.musicVolume <= 1.0 &&
+        data.watermarkText is string && data.watermarkText.size() >= 1 && data.watermarkText.size() <= 80 &&
+        data.subscribeOutro is bool &&
+        (!('localVideoPath' in data) || (data.localVideoPath is string && data.localVideoPath.size() <= 500)) &&
+        data.status in ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'SCHEDULED', 'PUBLISHED'] &&
+        (!('scheduledPublishAt' in data) || (data.scheduledPublishAt is string && data.scheduledPublishAt.size() <= 64)) &&
+        (!('youtubeVideoId' in data) || (data.youtubeVideoId is string && data.youtubeVideoId.size() <= 64)) &&
+        data.viewsCount is int && data.viewsCount >= 0 &&
+        data.likesCount is int && data.likesCount >= 0 &&
+        data.commentsCount is int && data.commentsCount >= 0 &&
+        data.watchTimeMinutes is number && data.watchTimeMinutes >= 0.0 &&
+        data.avgRetentionPercent is number && data.avgRetentionPercent >= 0.0 && data.avgRetentionPercent <= 100.0;
+    }
+
+    function isValidUploadLog(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.reelId is string && data.reelId.size() >= 1 && data.reelId.size() <= 128 &&
+        data.reelTitle is string && data.reelTitle.size() >= 1 && data.reelTitle.size() <= 150 &&
+        data.action in ['RENDER_SUCCESS', 'APPROVED', 'REJECTED', 'UPLOAD_SUCCESS', 'UPLOAD_SCHEDULED', 'UPLOAD_FAILED'] &&
+        (!('youtubeVideoId' in data) || (data.youtubeVideoId is string && data.youtubeVideoId.size() <= 64)) &&
+        data.message is string && data.message.size() <= 500;
+    }
+
+    match /users/{userId} {
+      allow get, list: if isOwner(userId) && isValidId(userId);
+
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll([
+          'userId', 'channelHandle', 'watermarkHandle', 'youtubeConnected',
+          'dailyReelCount', 'defaultDurationSec', 'notificationsEnabled',
+          'notificationHour', 'notificationMinute', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'channelHandle', 'watermarkHandle', 'youtubeChannelId',
+          'youtubeChannelTitle', 'youtubeConnected', 'dailyReelCount',
+          'defaultDurationSec', 'notificationsEnabled', 'notificationHour',
+          'notificationMinute', 'aiOptimizationSummary', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        isValidUserSettings(incoming());
+
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidUserSettings(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'channelHandle', 'watermarkHandle', 'dailyReelCount',
+            'defaultDurationSec', 'notificationsEnabled', 'notificationHour',
+            'notificationMinute', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'youtubeChannelId', 'youtubeChannelTitle', 'youtubeConnected', 'channelHandle', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'aiOptimizationSummary', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /reels/{reelId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(reelId);
+
+        allow create: if isOwner(userId) && isValidId(reelId) &&
+          incoming().keys().hasAll([
+            'userId', 'categoryId', 'shayariText', 'title', 'description',
+            'hashtags', 'trendingTopic', 'durationSec', 'backgroundTheme',
+            'animationStyle', 'musicTrackId', 'musicVolume', 'watermarkText',
+            'subscribeOutro', 'status', 'viewsCount', 'likesCount',
+            'commentsCount', 'watchTimeMinutes', 'avgRetentionPercent',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'categoryId', 'shayariText', 'title', 'description',
+            'hashtags', 'trendingTopic', 'durationSec', 'backgroundTheme',
+            'animationStyle', 'musicTrackId', 'musicVolume', 'watermarkText',
+            'subscribeOutro', 'localVideoPath', 'status', 'scheduledPublishAt',
+            'youtubeVideoId', 'viewsCount', 'likesCount', 'commentsCount',
+            'watchTimeMinutes', 'avgRetentionPercent', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().status in ['DRAFT', 'PENDING_APPROVAL'] &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          isValidReelItem(incoming());
+
+        allow update: if isOwner(userId) && isValidId(reelId) &&
+          isValidReelItem(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          (
+            // Action 1: Edit content or render MP4 while not yet published
+            (
+              existing().status in ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED'] &&
+              incoming().status in ['DRAFT', 'PENDING_APPROVAL'] &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'categoryId', 'shayariText', 'title', 'description', 'hashtags',
+                'trendingTopic', 'durationSec', 'backgroundTheme', 'animationStyle',
+                'musicTrackId', 'musicVolume', 'watermarkText', 'subscribeOutro',
+                'localVideoPath', 'status', 'updatedAt'
+              ])
+            ) ||
+            // Action 2: Attach rendered local MP4 file path without resetting approval state
+            (
+              existing().status in ['DRAFT', 'PENDING_APPROVAL', 'APPROVED'] &&
+              incoming().status == existing().status &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['localVideoPath', 'updatedAt'])
+            ) ||
+            // Action 3: Mandatory Human Approval Decision (Approve / Reject / Re-queue)
+            (
+              existing().status in ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED'] &&
+              incoming().status in ['PENDING_APPROVAL', 'APPROVED', 'REJECTED'] &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            ) ||
+            // Action 4: Upload or Schedule to YouTube (Strictly requires APPROVED status first)
+            (
+              existing().status == 'APPROVED' &&
+              !('youtubeVideoId' in existing() && existing().youtubeVideoId != '') &&
+              incoming().status in ['PUBLISHED', 'SCHEDULED'] &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'youtubeVideoId', 'scheduledPublishAt', 'updatedAt'
+              ])
+            ) ||
+            // Action 5: Update YouTube analytics metrics for published/scheduled reels
+            (
+              existing().status in ['PUBLISHED', 'SCHEDULED'] &&
+              incoming().status in ['PUBLISHED', 'SCHEDULED'] &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'viewsCount', 'likesCount', 'commentsCount', 'watchTimeMinutes',
+                'avgRetentionPercent', 'status', 'updatedAt'
+              ])
+            )
+          );
+      }
+
+      match /uploadLogs/{logId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(logId);
+
+        allow create: if isOwner(userId) && isValidId(logId) &&
+          incoming().keys().hasAll(['userId', 'reelId', 'reelTitle', 'action', 'message', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'reelId', 'reelTitle', 'action', 'youtubeVideoId', 'message', 'createdAt']) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          isValidUploadLog(incoming());
+
+        allow update: if false;
+      }
+    }
+  }
+}
