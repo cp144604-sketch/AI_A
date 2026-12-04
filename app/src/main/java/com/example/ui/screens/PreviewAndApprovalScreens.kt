@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -137,6 +139,32 @@ fun VideoPreviewScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Mood: ${reel.moodEnum().gujaratiLabel}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.tertiary
+                        )
+                        if (reel.festivalTag.isNotBlank()) {
+                            Text(
+                                reel.festivalTag,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    if (reel.hookLine.isNotBlank()) {
+                        Text(
+                            "Hook: ✨ ${reel.hookLine}",
+                            fontFamily = NotoSerifGujaratiFamily,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
                     Text(reel.title, style = MaterialTheme.typography.titleLarge)
                     Text(
                         reel.shayariText,
@@ -144,6 +172,13 @@ fun VideoPreviewScreen(
                         style = MaterialTheme.typography.bodyLarge
                     )
                     Text(reel.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (reel.bestPostingTime.isNotBlank()) {
+                        Text(
+                            "Recommended Upload Time: ${reel.bestPostingTime}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.tertiary
+                        )
+                    }
                     Text(
                         reel.hashtags.joinToString(" "),
                         style = MaterialTheme.typography.labelLarge,
@@ -214,6 +249,7 @@ fun VideoPreviewScreen(
 }
 
 // Screen 6: Approval Center (Mandatory User Approval Before Upload)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ApprovalCenterScreen(
     reels: List<ReelItem>,
@@ -388,19 +424,34 @@ fun ApprovalCenterScreen(
                                 modifier = Modifier.width(104.dp)
                             )
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (reel.hookLine.isNotBlank()) {
+                                    Text(
+                                        "✨ ${reel.hookLine}",
+                                        fontFamily = NotoSerifGujaratiFamily,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.secondary
+                                    )
+                                }
                                 Text(reel.title, style = MaterialTheme.typography.titleMedium)
                                 Text(
                                     reel.shayariText,
                                     fontFamily = NotoSerifGujaratiFamily,
                                     style = MaterialTheme.typography.bodyMedium
                                 )
+                                if (reel.bestPostingTime.isNotBlank()) {
+                                    Text(
+                                        "Best Time: ${reel.bestPostingTime}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.tertiary
+                                    )
+                                }
                                 Text(
                                     reel.hashtags.joinToString(" "),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.secondary
                                 )
                                 Text(
-                                    "Duration: ${reel.durationSec}s • ${MusicCatalog.byId(reel.musicTrackId).title}",
+                                    "Mood: ${reel.moodEnum().gujaratiLabel} • ${reel.durationSec}s • ${MusicCatalog.byId(reel.musicTrackId).title}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -501,6 +552,7 @@ fun ApprovalCenterScreen(
     }
 
     editingReel?.let { target ->
+        var editHook by remember(target.id) { mutableStateOf(target.hookLine) }
         var editTitle by remember(target.id) { mutableStateOf(target.title) }
         var editShayari by remember(target.id) { mutableStateOf(target.shayariText) }
         var editDesc by remember(target.id) { mutableStateOf(target.description) }
@@ -511,7 +563,19 @@ fun ApprovalCenterScreen(
             title = { Text("Edit Reel Metadata & Shayari") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = editHook, onValueChange = { editHook = it }, label = { Text("Hook Line") })
                     OutlinedTextField(value = editTitle, onValueChange = { editTitle = it }, label = { Text("Title") })
+                    if (target.titleVariations.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            target.titleVariations.forEach { alt ->
+                                FilterChip(
+                                    selected = editTitle == alt,
+                                    onClick = { editTitle = alt },
+                                    label = { Text(alt, maxLines = 1) }
+                                )
+                            }
+                        }
+                    }
                     OutlinedTextField(value = editShayari, onValueChange = { editShayari = it }, label = { Text("Gujarati Shayari") }, minLines = 3)
                     OutlinedTextField(value = editDesc, onValueChange = { editDesc = it }, label = { Text("Description") }, minLines = 2)
                     OutlinedTextField(value = editTags, onValueChange = { editTags = it }, label = { Text("Hashtags") })
@@ -520,7 +584,7 @@ fun ApprovalCenterScreen(
             confirmButton = {
                 Button(onClick = {
                     val parsedTags = editTags.split(Regex("\\s+")).filter { it.isNotBlank() }.map { if (it.startsWith("#")) it else "#$it" }
-                    onEditSave(target.copy(title = editTitle, shayariText = editShayari, description = editDesc, hashtags = parsedTags))
+                    onEditSave(target.copy(hookLine = editHook, title = editTitle, shayariText = editShayari, description = editDesc, hashtags = parsedTags))
                     editingReel = null
                 }) {
                     Text("Save Changes")

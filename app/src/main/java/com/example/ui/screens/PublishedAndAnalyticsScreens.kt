@@ -369,6 +369,11 @@ fun YouTubeAnalyticsScreen(
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary
                             )
+                            Text(
+                                "Best Posting Time: ${res.bestPostingWindow}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.tertiary
+                            )
                             Text("Next Creative Angle: ${res.nextPromptRecommendation}", style = MaterialTheme.typography.bodyMedium)
                             OutlinedButton(
                                 onClick = {

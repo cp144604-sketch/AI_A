@@ -250,6 +250,12 @@ class FirestoreRepository(
                 "musicVolume" to reel.musicVolume.coerceIn(0.0, 1.0),
                 "watermarkText" to reel.watermarkText.ifBlank { "@mr_parmar_2007_" }.take(80),
                 "subscribeOutro" to reel.subscribeOutro,
+                "moodId" to reel.moodId.ifBlank { reel.moodEnum().id }.take(50),
+                "hookLine" to reel.hookLine.take(160),
+                "titleVariations" to reel.titleVariations.take(5),
+                "bestPostingTime" to reel.bestPostingTime.take(120),
+                "festivalTag" to reel.festivalTag.take(80),
+                "customBackgroundPath" to (reel.customBackgroundPath ?: "").take(500),
                 "status" to safeStatus,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -280,6 +286,28 @@ class FirestoreRepository(
                 )
             ).await()
             addUploadLogInternal(uid, reelId, reelTitle, "RENDER_SUCCESS", null, "Rendered 9:16 vertical MP4 video.")
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun attachCustomBackground(userId: String, reelId: String, backgroundPath: String): Result<Unit> {
+        var docPath = "users/$userId/reels/$reelId"
+        return try {
+            val uid = requireUserId(userId)
+            require(reelId.isNotBlank()) { "Reel ID is required" }
+            val docRef = db.collection("users").document(uid).collection("reels").document(reelId)
+            docPath = docRef.path
+            docRef.update(
+                mapOf(
+                    "customBackgroundPath" to backgroundPath.take(500),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

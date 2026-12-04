@@ -54,6 +54,12 @@
         "watermarkText": { "type": "string", "description": "Watermark text rendered in video." },
         "subscribeOutro": { "type": "boolean", "description": "Whether to render subscribe animation at end." },
         "localVideoPath": { "type": "string", "description": "Local rendered MP4 path on device." },
+        "customBackgroundPath": { "type": "string", "description": "Optional AI-generated or gallery-picked 9:16 background image path." },
+        "moodId": { "type": "string", "description": "Shayari mood preset ID." },
+        "hookLine": { "type": "string", "description": "Opening Gujarati hook line." },
+        "titleVariations": { "type": "array", "description": "Alternative YouTube Shorts A/B titles." },
+        "bestPostingTime": { "type": "string", "description": "AI-recommended IST posting time window." },
+        "festivalTag": { "type": "string", "description": "Optional festival or special day pack tag." },
         "status": {
           "type": "string",
           "enum": ["DRAFT", "PENDING_APPROVAL", "APPROVED", "REJECTED", "SCHEDULED", "PUBLISHED"],

@@ -2,6 +2,8 @@ package com.example.viewmodel
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,16 +11,19 @@ import com.example.data.FirestoreRepository
 import com.example.data.GeminiShayariRepository
 import com.example.media.MusicPreviewPlayer
 import com.example.media.ReelVideoRenderer
+import com.example.model.FestivalTemplate
 import com.example.model.MusicTrack
 import com.example.model.ReelItem
 import com.example.model.ReelStatus
 import com.example.model.ShayariCategory
+import com.example.model.ShayariMood
 import com.example.model.TrendingTopic
 import com.example.model.UiState
 import com.example.model.UploadLog
 import com.example.model.UserSettings
 import com.example.notifications.DailyReelsWorker
 import com.example.youtube.YouTubeApiClient
+import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
@@ -41,6 +46,12 @@ class StudioPlatformBridge(context: Context) {
 
     suspend fun renderMp4(reel: ReelItem, onProgress: (Float) -> Unit): File =
         ReelVideoRenderer.renderReelToMp4(appContext, reel, onProgress)
+
+    suspend fun saveBackgroundBitmap(bitmap: Bitmap, reelId: String): File =
+        ReelVideoRenderer.saveBackgroundBitmap(appContext, bitmap, reelId)
+
+    suspend fun copyGalleryBackground(uri: Uri, reelId: String): File =
+        ReelVideoRenderer.copyUriToBackgroundFile(appContext, uri, reelId)
 
     suspend fun exportToGallery(file: File, title: String) =
         ReelVideoRenderer.exportVideoToGallery(appContext, file, title)
@@ -122,6 +133,9 @@ class AiReelsViewModel(
     private val _aiInsightState = MutableStateFlow<UiState<GeminiShayariRepository.AnalyticsInsightResult>>(UiState.Idle)
     val aiInsightState: StateFlow<UiState<GeminiShayariRepository.AnalyticsInsightResult>> = _aiInsightState.asStateFlow()
 
+    private val _bgImageState = MutableStateFlow<UiState<String>>(UiState.Idle)
+    val bgImageState: StateFlow<UiState<String>> = _bgImageState.asStateFlow()
+
     private val _renderProgress = MutableStateFlow<Pair<String, Float>?>(null)
     val renderProgress: StateFlow<Pair<String, Float>?> = _renderProgress.asStateFlow()
 
@@ -192,43 +206,119 @@ class AiReelsViewModel(
         }
     }
 
+    fun clearBgImageState() {
+        _bgImageState.value = UiState.Idle
+    }
+
     fun generateDailyBatch(
         category: ShayariCategory? = null,
+        mood: ShayariMood? = null,
+        festival: FestivalTemplate? = null,
         count: Int = settingsState.value.dailyReelCount,
         durationSec: Int = settingsState.value.defaultDurationSec,
         customTopic: String = "",
+        autoGenerateBackground: Boolean = true,
         onCreated: ((String) -> Unit)? = null
     ) {
         viewModelScope.launch {
             _generationState.value = UiState.Loading
             try {
                 val settings = settingsState.value
+                val effectiveCategory = category ?: festival?.category
+                val effectiveMood = mood ?: festival?.mood
+                val effectiveTopic = buildString {
+                    if (festival != null) append(festival.promptHint)
+                    if (customTopic.isNotBlank()) {
+                        if (isNotEmpty()) append(". ")
+                        append(customTopic)
+                    }
+                }
                 val generated = geminiRepository.generateShayariBatch(
                     userId = currentUserId,
-                    selectedCategory = category,
+                    selectedCategory = effectiveCategory,
+                    selectedMood = effectiveMood,
+                    festivalTag = festival?.gujaratiTitle.orEmpty(),
+                    extraHashtags = festival?.hashtags.orEmpty(),
                     count = count.coerceIn(1, 3),
                     durationSec = durationSec,
-                    customTopic = customTopic,
+                    customTopic = effectiveTopic,
                     watermarkHandle = settings.watermarkHandle,
                     analyticsSummary = settings.aiOptimizationSummary
                 )
-                val savedReels = mutableListOf<ReelItem>()
+                val savedPairs = mutableListOf<Pair<ReelItem, String>>()
                 var firstId: String? = null
-                for (reel in generated) {
-                    val res = firestoreRepository.createReel(currentUserId, reel)
+                for (item in generated) {
+                    val res = firestoreRepository.createReel(currentUserId, item.reel)
                     res.onSuccess { docId ->
                         if (firstId == null) firstId = docId
-                        savedReels.add(reel.copy(id = docId))
+                        savedPairs.add(item.reel.copy(id = docId) to item.visualScenePrompt)
                     }.onFailure { err ->
                         throw err
                     }
                 }
-                _generationState.value = UiState.Success(savedReels)
+                val savedReels = savedPairs.map { it.first }.toMutableList()
+                _generationState.value = UiState.Success(savedReels.toList())
                 if (firstId != null) {
                     _selectedReelId.value = firstId
                     onCreated?.invoke(firstId!!)
                 }
-                _statusMessage.value = "Generated ${savedReels.size} Gujarati Shayari Reel(s) for Approval."
+
+                if (autoGenerateBackground && savedPairs.isNotEmpty()) {
+                    _bgImageState.value = UiState.Loading
+                    var appliedCount = 0
+                    var lastBgError: String? = null
+                    for (idx in savedPairs.indices) {
+                        val (savedReel, scenePrompt) = savedPairs[idx]
+                        try {
+                            val bmp = geminiRepository.generateMoodBackgroundImage(
+                                mood = savedReel.moodEnum(),
+                                customDetail = savedReel.trendingTopic,
+                                shayariText = savedReel.shayariText,
+                                visualScenePrompt = scenePrompt
+                            )
+                            if (bmp != null) {
+                                val bgFile = platformBridge.saveBackgroundBitmap(bmp, savedReel.id)
+                                bmp.recycle()
+                                firestoreRepository.attachCustomBackground(
+                                    currentUserId,
+                                    savedReel.id,
+                                    bgFile.absolutePath
+                                )
+                                savedReels[idx] = savedReels[idx].copy(customBackgroundPath = bgFile.absolutePath)
+                                _generationState.value = UiState.Success(savedReels.toList())
+                                appliedCount++
+                            }
+                        } catch (e: TimeoutCancellationException) {
+                            Log.w(VM_TAG, "Auto background timed out for ${savedReel.id}", e)
+                            lastBgError = "AI background generation timed out."
+                        } catch (e: QuotaExceededException) {
+                            Log.w(VM_TAG, "Auto background quota exceeded for ${savedReel.id}", e)
+                            lastBgError = "AI image quota exceeded (check Firebase Blaze plan)."
+                            break
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Log.w(VM_TAG, "Auto background failed for ${savedReel.id}", e)
+                            lastBgError = e.localizedMessage ?: "AI background image generation failed."
+                        }
+                    }
+
+                    if (appliedCount > 0) {
+                        val lastPath = savedReels.lastOrNull { !it.customBackgroundPath.isNullOrBlank() }?.customBackgroundPath.orEmpty()
+                        _bgImageState.value = UiState.Success(lastPath)
+                        _statusMessage.value = if (lastBgError == null) {
+                            "Generated ${savedReels.size} Gujarati Shayari Reel(s) with automatic AI 9:16 backgrounds!"
+                        } else {
+                            "Generated ${savedReels.size} Reel(s); $appliedCount background(s) created ($lastBgError)"
+                        }
+                    } else {
+                        val errMsg = lastBgError ?: "AI did not return a background image."
+                        _bgImageState.value = UiState.Error(errMsg)
+                        _statusMessage.value = "Shayari saved (${savedReels.size}); AI background failed: $errMsg"
+                    }
+                } else {
+                    _statusMessage.value = "Generated ${savedReels.size} Gujarati Shayari Reel(s) with Hooks & Titles."
+                }
             } catch (e: TimeoutCancellationException) {
                 Log.e(VM_TAG, "Shayari batch generation timed out", e)
                 _generationState.value = UiState.Error("Generation timed out. Please try again.")
@@ -238,6 +328,81 @@ class AiReelsViewModel(
                 Log.e(VM_TAG, "Shayari batch generation failed", e)
                 _generationState.value = UiState.Error(e.localizedMessage ?: "Failed to generate Shayari batch.")
             }
+        }
+    }
+
+    fun generateAiMoodBackground(
+        reelId: String,
+        mood: ShayariMood,
+        customDetail: String = "",
+        shayariText: String = "",
+        onApplied: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            _bgImageState.value = UiState.Loading
+            try {
+                val bitmap = geminiRepository.generateMoodBackgroundImage(
+                    mood = mood,
+                    customDetail = customDetail,
+                    shayariText = shayariText
+                )
+                if (bitmap == null) {
+                    _bgImageState.value = UiState.Error("AI did not return an image for this mood.")
+                    return@launch
+                }
+                val savedFile = platformBridge.saveBackgroundBitmap(bitmap, reelId)
+                bitmap.recycle()
+                if (reelId.isNotBlank()) {
+                    firestoreRepository.attachCustomBackground(currentUserId, reelId, savedFile.absolutePath)
+                }
+                _bgImageState.value = UiState.Success(savedFile.absolutePath)
+                onApplied(savedFile.absolutePath)
+                _statusMessage.value = "AI 9:16 mood artwork applied (${mood.gujaratiLabel})."
+            } catch (e: TimeoutCancellationException) {
+                _bgImageState.value = UiState.Error("AI background generation timed out (60s). Please retry.")
+            } catch (e: QuotaExceededException) {
+                _bgImageState.value = UiState.Error("AI image quota exceeded. Check Firebase Blaze plan or retry later.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(VM_TAG, "AI mood background failed", e)
+                _bgImageState.value = UiState.Error(e.localizedMessage ?: "AI background image generation failed.")
+            }
+        }
+    }
+
+    fun applyGalleryBackground(
+        reelId: String,
+        uri: Uri,
+        onApplied: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            _bgImageState.value = UiState.Loading
+            try {
+                val file = platformBridge.copyGalleryBackground(uri, reelId)
+                if (reelId.isNotBlank()) {
+                    firestoreRepository.attachCustomBackground(currentUserId, reelId, file.absolutePath)
+                }
+                _bgImageState.value = UiState.Success(file.absolutePath)
+                onApplied(file.absolutePath)
+                _statusMessage.value = "Gallery photo applied as 9:16 Reel background."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(VM_TAG, "Gallery photo load failed", e)
+                _bgImageState.value = UiState.Error(e.localizedMessage ?: "Unable to load selected photo.")
+            }
+        }
+    }
+
+    fun clearCustomBackground(reelId: String, onCleared: () -> Unit) {
+        viewModelScope.launch {
+            if (reelId.isNotBlank()) {
+                firestoreRepository.attachCustomBackground(currentUserId, reelId, "")
+            }
+            _bgImageState.value = UiState.Idle
+            onCleared()
+            _statusMessage.value = "Restored built-in watercolor theme background."
         }
     }
 

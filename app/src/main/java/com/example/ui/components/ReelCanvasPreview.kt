@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import android.app.Activity
+import android.graphics.BitmapFactory
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -58,6 +59,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -191,30 +193,57 @@ fun AnimatedShayariCanvasPreview(
     )
     val effectiveProgress = if (animatePreview) loopProgress else 0.72f
 
+    val customBgBitmap = remember(reel.customBackgroundPath) {
+        val path = reel.customBackgroundPath?.takeIf { it.isNotBlank() } ?: return@remember null
+        val file = File(path)
+        if (!file.exists() || file.length() <= 0L) null
+        else runCatching { BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap() }.getOrNull()
+    }
+
     Box(
         modifier = modifier.background(
             Brush.verticalGradient(listOf(paperColor, Color(0xFFFFF2B8)))
         )
     ) {
-        theme.drawableRes?.let { resId ->
+        if (customBgBitmap != null) {
             Image(
-                painter = painterResource(id = resId),
-                contentDescription = theme.displayName,
+                bitmap = customBgBitmap,
+                contentDescription = "Custom Shayari Mood Background",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
-            // Soft warm veil in center for razor-sharp Gujarati legibility
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
                             0.12f to Color.Transparent,
-                            0.45f to paperColor.copy(alpha = 0.72f),
+                            0.45f to paperColor.copy(alpha = 0.75f),
                             0.78f to Color.Transparent
                         )
                     )
             )
+        } else {
+            theme.drawableRes?.let { resId ->
+                Image(
+                    painter = painterResource(id = resId),
+                    contentDescription = theme.displayName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                // Soft warm veil in center for razor-sharp Gujarati legibility
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0.12f to Color.Transparent,
+                                0.45f to paperColor.copy(alpha = 0.72f),
+                                0.78f to Color.Transparent
+                            )
+                        )
+                )
+            }
         }
 
         Column(
@@ -246,6 +275,17 @@ fun AnimatedShayariCanvasPreview(
                     fontWeight = FontWeight.Bold,
                     color = inkColor.copy(alpha = 0.7f)
                 )
+                if (reel.hookLine.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "✨ ${reel.hookLine}",
+                        fontFamily = NotoSerifGujaratiFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 11.sp,
+                        color = accentColor,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
 
             // Shayari Poetry Center Block

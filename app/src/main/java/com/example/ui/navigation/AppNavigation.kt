@@ -165,6 +165,7 @@ private fun AuthenticatedStudioShell(currentUserId: String) {
     val trendingState by viewModel.trendingState.collectAsStateWithLifecycle()
     val generationState by viewModel.generationState.collectAsStateWithLifecycle()
     val aiInsightState by viewModel.aiInsightState.collectAsStateWithLifecycle()
+    val bgImageState by viewModel.bgImageState.collectAsStateWithLifecycle()
     val renderProgress by viewModel.renderProgress.collectAsStateWithLifecycle()
     val uploadState by viewModel.uploadState.collectAsStateWithLifecycle()
     val youTubeToken by viewModel.youTubeAccessToken.collectAsStateWithLifecycle()
@@ -341,6 +342,7 @@ private fun AuthenticatedStudioShell(currentUserId: String) {
                                     settings = settings,
                                     reelsState = reelsState,
                                     generationState = generationState,
+                                    bgImageState = bgImageState,
                                     youTubeConnectedInSession = !youTubeToken.isNullOrBlank(),
                                     onGenerateDailyBatch = { viewModel.generateDailyBatch() },
                                     onOpenCategories = { navController.navigate(CategoriesRoute) },
@@ -374,13 +376,17 @@ private fun AuthenticatedStudioShell(currentUserId: String) {
                                     ),
                                     trendingState = trendingState,
                                     generationState = generationState,
+                                    bgImageState = bgImageState,
                                     onDiscoverTrending = { viewModel.discoverTrendingTopics() },
-                                    onGenerateBatch = { cat, cnt, dur, topic ->
+                                    onGenerateBatch = { cat, mood, festival, cnt, dur, topic, autoBg ->
                                         viewModel.generateDailyBatch(
                                             category = cat,
+                                            mood = mood,
+                                            festival = festival,
                                             count = cnt,
                                             durationSec = dur,
-                                            customTopic = topic.ifBlank { args.prompt.orEmpty() }
+                                            customTopic = topic.ifBlank { args.prompt.orEmpty() },
+                                            autoGenerateBackground = autoBg
                                         )
                                     },
                                     onOpenInCreator = { reelId ->
@@ -404,9 +410,19 @@ private fun AuthenticatedStudioShell(currentUserId: String) {
                                     reel = targetReel,
                                     defaultWatermark = settings.watermarkHandle,
                                     renderProgress = renderProgress,
+                                    bgImageState = bgImageState,
                                     playingTrackId = playingTrackId,
                                     onToggleTrack = { viewModel.toggleMusicTrack(it) },
                                     onVolumeChange = { viewModel.setMusicVolume(it) },
+                                    onGenerateMoodBackground = { reelId, mood, detail, shayariText, onApplied ->
+                                        viewModel.generateAiMoodBackground(reelId, mood, detail, shayariText, onApplied)
+                                    },
+                                    onPickGalleryBackground = { reelId, uri, onApplied ->
+                                        viewModel.applyGalleryBackground(reelId, uri, onApplied)
+                                    },
+                                    onClearCustomBackground = { reelId, onCleared ->
+                                        viewModel.clearCustomBackground(reelId, onCleared)
+                                    },
                                     onSaveReel = { edited, sendToApproval ->
                                         viewModel.saveReelEdits(edited, sendToApproval)
                                     },

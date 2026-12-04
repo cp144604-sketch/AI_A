@@ -260,12 +260,56 @@ object ReelVideoRenderer {
     }
 
     private fun loadScaledBackground(context: Context, reel: ReelItem): Bitmap? {
-        val resId = reel.themeEnum().drawableRes ?: return null
-        val decoded = BitmapFactory.decodeResource(context.resources, resId) ?: return null
-        return Bitmap.createScaledBitmap(decoded, WIDTH, HEIGHT, true).also {
-            if (it != decoded) decoded.recycle()
+        val customPath = reel.customBackgroundPath?.takeIf { it.isNotBlank() }
+        val decoded: Bitmap? = if (customPath != null) {
+            val file = File(customPath)
+            if (file.exists() && file.length() > 0L) BitmapFactory.decodeFile(file.absolutePath) else null
+        } else null
+
+        val source = decoded ?: run {
+            val resId = reel.themeEnum().drawableRes ?: return null
+            BitmapFactory.decodeResource(context.resources, resId) ?: return null
         }
+
+        // Center-crop scale to fill 720x1280 cleanly without distortion
+        val scale = maxOf(WIDTH.toFloat() / source.width, HEIGHT.toFloat() / source.height)
+        val scaledW = (source.width * scale).toInt().coerceAtLeast(WIDTH)
+        val scaledH = (source.height * scale).toInt().coerceAtLeast(HEIGHT)
+        val scaled = Bitmap.createScaledBitmap(source, scaledW, scaledH, true)
+        if (scaled != source) source.recycle()
+        val cropX = ((scaledW - WIDTH) / 2).coerceAtLeast(0)
+        val cropY = ((scaledH - HEIGHT) / 2).coerceAtLeast(0)
+        val cropped = Bitmap.createBitmap(scaled, cropX, cropY, WIDTH, HEIGHT)
+        if (cropped != scaled) scaled.recycle()
+        return cropped
     }
+
+    suspend fun saveBackgroundBitmap(context: Context, bitmap: Bitmap, reelId: String): File =
+        withContext(Dispatchers.IO) {
+            val dir = File(context.filesDir, "backgrounds").apply { mkdirs() }
+            val safeId = reelId.ifBlank { "draft" }
+            val outFile = File(dir, "mood_${safeId}_${System.currentTimeMillis()}.jpg")
+            outFile.outputStream().use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)
+            }
+            outFile
+        }
+
+    suspend fun copyUriToBackgroundFile(context: Context, uri: Uri, reelId: String): File =
+        withContext(Dispatchers.IO) {
+            val dir = File(context.filesDir, "backgrounds").apply { mkdirs() }
+            val safeId = reelId.ifBlank { "draft" }
+            val outFile = File(dir, "gallery_${safeId}_${System.currentTimeMillis()}.jpg")
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                val bmp = BitmapFactory.decodeStream(input)
+                    ?: error("Unable to decode selected image.")
+                outFile.outputStream().use { out ->
+                    bmp.compress(Bitmap.CompressFormat.JPEG, 92, out)
+                }
+                bmp.recycle()
+            } ?: error("Unable to read selected gallery photo.")
+            outFile
+        }
 
     private fun drawReelFrame(
         canvas: Canvas,
@@ -342,10 +386,28 @@ object ReelVideoRenderer {
         val wmText = reel.watermarkText.ifBlank { "@mr_parmar_2007_" }
         canvas.drawText(wmText, WIDTH / 2f, 182f, watermarkPaint)
 
+        // Optional AI Hook Line right below watermark
+        var textStartY = 290f
+        if (reel.hookLine.isNotBlank()) {
+            val hookTxt = "✨ ${reel.hookLine}"
+            val hookPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = accentColor
+                typeface = Typeface.create(gujaratiTypeface, Typeface.BOLD)
+                textSize = 26f
+            }
+            val hookLayout = StaticLayout.Builder.obtain(hookTxt, 0, hookTxt.length, hookPaint, WIDTH - 140)
+                .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                .build()
+            canvas.save()
+            canvas.translate(70f, 214f)
+            hookLayout.draw(canvas)
+            canvas.restore()
+            textStartY = 214f + hookLayout.height + 34f
+        }
+
         // Animated Gujarati Shayari Text
         val lines = reel.shayariText.lines().filter { it.isNotBlank() }.ifEmpty { listOf("ગુજરાતી શાયરી") }
         val animStyle = reel.animationEnum()
-        val textStartY = 300f
         val lineAreaWidth = WIDTH - 116
         val perLineWindow = 0.58f / lines.size.coerceAtLeast(1)
 

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -46,11 +47,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -71,6 +74,7 @@ fun HomeDashboardScreen(
     settings: UserSettings,
     reelsState: UiState<List<ReelItem>>,
     generationState: UiState<List<ReelItem>>,
+    bgImageState: UiState<String>,
     youTubeConnectedInSession: Boolean,
     onGenerateDailyBatch: () -> Unit,
     onOpenCategories: () -> Unit,
@@ -203,6 +207,41 @@ fun HomeDashboardScreen(
                             ) {
                                 Text("Review (${pendingReels.size})")
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (bgImageState is UiState.Loading || bgImageState is UiState.Error) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (bgImageState is UiState.Error) {
+                        MaterialTheme.colorScheme.errorContainer
+                    } else {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (bgImageState is UiState.Loading) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text(
+                                text = "શાયરી પ્રમાણે AI 9:16 બેકગ્રાઉન્ડ બનાવી રહ્યું છે...",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        } else if (bgImageState is UiState.Error) {
+                            Text(
+                                text = bgImageState.message,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
                         }
                     }
                 }
@@ -433,6 +472,14 @@ fun ReelSummaryCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             val thumbRes = reel.themeEnum().drawableRes
+            val customBgBitmap = remember(reel.customBackgroundPath) {
+                reel.customBackgroundPath?.takeIf { it.isNotBlank() }?.let { path ->
+                    runCatching {
+                        val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+                        BitmapFactory.decodeFile(path, opts)?.asImageBitmap()
+                    }.getOrNull()
+                }
+            }
             Box(
                 modifier = Modifier
                     .size(width = 56.dp, height = 84.dp)
@@ -440,7 +487,14 @@ fun ReelSummaryCard(
                     .background(Color(reel.themeEnum().paperHex)),
                 contentAlignment = Alignment.Center
             ) {
-                if (thumbRes != null) {
+                if (customBgBitmap != null) {
+                    Image(
+                        bitmap = customBgBitmap,
+                        contentDescription = category.englishTitle,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else if (thumbRes != null) {
                     Image(
                         painter = painterResource(id = thumbRes),
                         contentDescription = category.englishTitle,

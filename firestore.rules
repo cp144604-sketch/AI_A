@@ -58,6 +58,12 @@ service cloud.firestore {
         data.watermarkText is string && data.watermarkText.size() >= 1 && data.watermarkText.size() <= 80 &&
         data.subscribeOutro is bool &&
         (!('localVideoPath' in data) || (data.localVideoPath is string && data.localVideoPath.size() <= 500)) &&
+        (!('customBackgroundPath' in data) || (data.customBackgroundPath is string && data.customBackgroundPath.size() <= 500)) &&
+        (!('moodId' in data) || (data.moodId is string && data.moodId.size() <= 50)) &&
+        (!('hookLine' in data) || (data.hookLine is string && data.hookLine.size() <= 160)) &&
+        (!('titleVariations' in data) || (data.titleVariations is list && data.titleVariations.size() <= 5 && (data.titleVariations.size() == 0 || data.titleVariations[0] is string))) &&
+        (!('bestPostingTime' in data) || (data.bestPostingTime is string && data.bestPostingTime.size() <= 120)) &&
+        (!('festivalTag' in data) || (data.festivalTag is string && data.festivalTag.size() <= 80)) &&
         data.status in ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'SCHEDULED', 'PUBLISHED'] &&
         (!('scheduledPublishAt' in data) || (data.scheduledPublishAt is string && data.scheduledPublishAt.size() <= 64)) &&
         (!('youtubeVideoId' in data) || (data.youtubeVideoId is string && data.youtubeVideoId.size() <= 64)) &&
@@ -134,9 +140,11 @@ service cloud.firestore {
             'userId', 'categoryId', 'shayariText', 'title', 'description',
             'hashtags', 'trendingTopic', 'durationSec', 'backgroundTheme',
             'animationStyle', 'musicTrackId', 'musicVolume', 'watermarkText',
-            'subscribeOutro', 'localVideoPath', 'status', 'scheduledPublishAt',
-            'youtubeVideoId', 'viewsCount', 'likesCount', 'commentsCount',
-            'watchTimeMinutes', 'avgRetentionPercent', 'createdAt', 'updatedAt'
+            'subscribeOutro', 'localVideoPath', 'customBackgroundPath', 'moodId',
+            'hookLine', 'titleVariations', 'bestPostingTime', 'festivalTag',
+            'status', 'scheduledPublishAt', 'youtubeVideoId', 'viewsCount',
+            'likesCount', 'commentsCount', 'watchTimeMinutes',
+            'avgRetentionPercent', 'createdAt', 'updatedAt'
           ]) &&
           incoming().status in ['DRAFT', 'PENDING_APPROVAL'] &&
           incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
@@ -157,14 +165,15 @@ service cloud.firestore {
                 'categoryId', 'shayariText', 'title', 'description', 'hashtags',
                 'trendingTopic', 'durationSec', 'backgroundTheme', 'animationStyle',
                 'musicTrackId', 'musicVolume', 'watermarkText', 'subscribeOutro',
-                'localVideoPath', 'status', 'updatedAt'
+                'localVideoPath', 'customBackgroundPath', 'moodId', 'hookLine',
+                'titleVariations', 'bestPostingTime', 'festivalTag', 'status', 'updatedAt'
               ])
             ) ||
-            // Action 2: Attach rendered local MP4 file path without resetting approval state
+            // Action 2: Attach rendered local MP4 or custom background path without resetting approval state
             (
               existing().status in ['DRAFT', 'PENDING_APPROVAL', 'APPROVED'] &&
               incoming().status == existing().status &&
-              incoming().diff(existing()).affectedKeys().hasOnly(['localVideoPath', 'updatedAt'])
+              incoming().diff(existing()).affectedKeys().hasOnly(['localVideoPath', 'customBackgroundPath', 'updatedAt'])
             ) ||
             // Action 3: Mandatory Human Approval Decision (Approve / Reject / Re-queue)
             (

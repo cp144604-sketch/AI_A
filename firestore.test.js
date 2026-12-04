@@ -106,9 +106,28 @@ test("Owner can create & update settings and reels; immutable fields & approval 
     })
   );
 
-  // Reel create as PENDING_APPROVAL (no @DocumentId `id` field)
+  // Reel create with new mood, hook, titleVariations, bestPostingTime, and festivalTag
   await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).collection("reels").doc("reel_1").set(validReelPayload(ALICE_UID, created))
+    aliceDb.collection("users").doc(ALICE_UID).collection("reels").doc("reel_1").set({
+      ...validReelPayload(ALICE_UID, created),
+      moodId: "radha_krishna_bhakti",
+      hookLine: "દિલને સ્પર્શી જાય એવી કૃષ્ણ શાયરી",
+      titleVariations: [
+        "રાધા કૃષ્ણ ગુજરાતી શાયરી #Shorts",
+        "કાનાની બાંસુરી અને પ્રેમ ❤️ #Shorts",
+        "હૃદય સ્પર્શી ગુજરાતી ભક્તિ શાયરી #Shorts"
+      ],
+      bestPostingTime: "07:00 AM – 09:00 AM IST (Morning Bhakti)",
+      festivalTag: "janmashtami",
+    })
+  );
+
+  // Custom background path attach succeeds without bypassing approval gate
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("reels").doc("reel_1").update({
+      customBackgroundPath: "/data/user/0/com.example/files/backgrounds/bg_1.jpg",
+      updatedAt: new Date(Date.now() - 600),
+    })
   );
 
   // Mandatory Approval Gate: CANNOT publish directly from PENDING_APPROVAL without APPROVED first

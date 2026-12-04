@@ -198,6 +198,201 @@ enum class TextAnimationStyle(
     }
 }
 
+enum class ShayariMood(
+    val id: String,
+    val gujaratiLabel: String,
+    val englishLabel: String,
+    val artPrompt: String,
+    val defaultTheme: ReelBackgroundTheme,
+    val defaultMusicId: String,
+    val recommendedBestTime: String
+) {
+    RADHA_KRISHNA_BHAKTI(
+        id = "radha_krishna_bhakti",
+        gujaratiLabel = "રાધા-કૃષ્ણ ભક્તિ",
+        englishLabel = "Devotional Serenity",
+        artPrompt = "Soft dreamy Indian watercolor painting of a bamboo flute with a glowing peacock feather on warm cream paper, golden temple dusk light, spacious clean center for typography, no text",
+        defaultTheme = ReelBackgroundTheme.RADHA_KRISHNA,
+        defaultMusicId = "music_flute_devotional",
+        recommendedBestTime = "07:00 AM – 09:00 AM IST (Morning Bhakti)"
+    ),
+    ROMANTIC_BLOSSOM(
+        id = "romantic_blossom",
+        gujaratiLabel = "પ્રેમમય રોમેન્ટિક",
+        englishLabel = "Romantic Warmth",
+        artPrompt = "Delicate pastel cream watercolor background with subtle rose petals and soft golden bokeh along the edges, clean airy center space for poetry text, no text",
+        defaultTheme = ReelBackgroundTheme.ROMANTIC_CREAM,
+        defaultMusicId = "music_piano_romantic",
+        recommendedBestTime = "08:00 PM – 10:00 PM IST (Evening Romance)"
+    ),
+    MONSOON_MELANCHOLY(
+        id = "monsoon_melancholy",
+        gujaratiLabel = "વરસાદી ઉદાસી",
+        englishLabel = "Monsoon Melancholy",
+        artPrompt = "Artistic warm misty parchment watercolor with soft raindrop window reflections and muted twilight indigo edges, uncluttered light center for Gujarati text, no text",
+        defaultTheme = ReelBackgroundTheme.SAD_CINEMATIC,
+        defaultMusicId = "music_rain_melancholy",
+        recommendedBestTime = "09:00 PM – 11:00 PM IST (Late Night Feels)"
+    ),
+    ROYAL_ATTITUDE(
+        id = "royal_attitude",
+        gujaratiLabel = "રોયલ એટીટ્યુડ",
+        englishLabel = "Bold & Fearless",
+        artPrompt = "Regal warm amber and ivory textured parchment with minimalist gold geometric border accents and dramatic sunlit rays, clean bright center for bold typography, no text",
+        defaultTheme = ReelBackgroundTheme.MOTIVATIONAL_GOLD,
+        defaultMusicId = "music_sunrise_motivational",
+        recommendedBestTime = "06:00 PM – 08:00 PM IST (Prime Scroll)"
+    ),
+    SUNRISE_HOPE(
+        id = "sunrise_hope",
+        gujaratiLabel = "પ્રભાત પ્રેરણા",
+        englishLabel = "Uplifting Dawn",
+        artPrompt = "Serene light cream and saffron sunrise sky watercolor with distant mountain silhouettes and golden morning mist, open readable center, no text",
+        defaultTheme = ReelBackgroundTheme.MOTIVATIONAL_GOLD,
+        defaultMusicId = "music_sunrise_motivational",
+        recommendedBestTime = "07:30 AM – 09:30 AM IST (Morning Boost)"
+    ),
+    NOCTURNE_HEARTBREAK(
+        id = "nocturne_heartbreak",
+        gujaratiLabel = "મધરાત વિરહ",
+        englishLabel = "Deep Heartbreak",
+        artPrompt = "Poetic pale ivory watercolor with a single faint crescent moon, drifting autumn leaves and soft slate shadows near corners, clear bright center, no text",
+        defaultTheme = ReelBackgroundTheme.SAD_CINEMATIC,
+        defaultMusicId = "music_rain_melancholy",
+        recommendedBestTime = "09:30 PM – 11:30 PM IST (Night Audience)"
+    ),
+    FESTIVE_UTSAV(
+        id = "festive_utsav",
+        gujaratiLabel = "ઉત્સવ આનંદ",
+        englishLabel = "Festive Celebration",
+        artPrompt = "Warm festive cream watercolor decorated with subtle glowing clay diyas, marigold garlands and golden sparkles along top and bottom margins, clean center, no text",
+        defaultTheme = ReelBackgroundTheme.MOTIVATIONAL_GOLD,
+        defaultMusicId = "music_flute_devotional",
+        recommendedBestTime = "06:30 PM – 08:30 PM IST (Festive Evening)"
+    ),
+    SOULFUL_PEACE(
+        id = "soulful_peace",
+        gujaratiLabel = "આત્મિક શાંતિ",
+        englishLabel = "Calm Reflection",
+        artPrompt = "Minimalist warm yellow handmade paper texture with soft lotus petals floating on calm water at the bottom edge, luminous uncluttered center, no text",
+        defaultTheme = ReelBackgroundTheme.CLASSIC_YELLOW,
+        defaultMusicId = "music_flute_devotional",
+        recommendedBestTime = "08:00 AM – 10:00 AM IST (Mindful Morning)"
+    );
+
+    companion object {
+        fun fromId(id: String): ShayariMood =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: ROMANTIC_BLOSSOM
+
+        fun defaultFor(category: ShayariCategory): ShayariMood = when (category) {
+            ShayariCategory.RADHA_KRISHNA, ShayariCategory.DEVOTIONAL -> RADHA_KRISHNA_BHAKTI
+            ShayariCategory.LOVE, ShayariCategory.ROMANTIC -> ROMANTIC_BLOSSOM
+            ShayariCategory.SAD, ShayariCategory.EMOTIONAL -> MONSOON_MELANCHOLY
+            ShayariCategory.BEWAFA -> NOCTURNE_HEARTBREAK
+            ShayariCategory.ATTITUDE -> ROYAL_ATTITUDE
+            ShayariCategory.MOTIVATIONAL, ShayariCategory.INSPIRATIONAL -> SUNRISE_HOPE
+            ShayariCategory.FRIENDSHIP -> FESTIVE_UTSAV
+            ShayariCategory.LIFE -> SOULFUL_PEACE
+        }
+    }
+}
+
+data class FestivalTemplate(
+    val id: String,
+    val gujaratiTitle: String,
+    val englishTitle: String,
+    val emoji: String,
+    val category: ShayariCategory,
+    val mood: ShayariMood,
+    val promptHint: String,
+    val hashtags: List<String>
+)
+
+object FestivalCatalog {
+    val templates = listOf(
+        FestivalTemplate(
+            id = "janmashtami",
+            gujaratiTitle = "જન્માષ્ટમી સ્પેશિયલ",
+            englishTitle = "Janmashtami Bhakti",
+            emoji = "🦚",
+            category = ShayariCategory.RADHA_KRISHNA,
+            mood = ShayariMood.RADHA_KRISHNA_BHAKTI,
+            promptHint = "જન્માષ્ટમી ઉત્સવ: કાનાની બાંસુરી, દ્વારકાનો નાથ અને રાધા-કૃષ્ણના નિર્મળ પ્રેમ પર ગુજરાતી શાયરી",
+            hashtags = listOf("#Janmashtami", "#RadhaKrishna", "#GujaratiShayari", "#KrishnaBhakti", "#Shorts")
+        ),
+        FestivalTemplate(
+            id = "navratri",
+            gujaratiTitle = "નવરાત્રી ગરબા મૂડ",
+            englishTitle = "Navratri Garba & Shakti",
+            emoji = "🪔",
+            category = ShayariCategory.DEVOTIONAL,
+            mood = ShayariMood.FESTIVE_UTSAV,
+            promptHint = "નવરાત્રી અને મા અંબાની ભક્તિ: ગરબાના તાલ, આરાધના અને આશા પર ગુજરાતી શાયરી",
+            hashtags = listOf("#Navratri", "#Garba", "#MaaAmbe", "#GujaratiShayari", "#Shorts")
+        ),
+        FestivalTemplate(
+            id = "diwali",
+            gujaratiTitle = "દિવાળી અને નવું વર્ષ",
+            englishTitle = "Diwali & Nutan Varsh",
+            emoji = "✨",
+            category = ShayariCategory.INSPIRATIONAL,
+            mood = ShayariMood.FESTIVE_UTSAV,
+            promptHint = "દિવાળીના દીવડા અને નૂતન વર્ષની શુભેચ્છા: અંધકાર દૂર કરી જીવનમાં નવો પ્રકાશ લાવતી ગુજરાતી શાયરી",
+            hashtags = listOf("#Diwali", "#HappyNewYearGujarati", "#Deepavali", "#GujaratiSuvichar", "#Shorts")
+        ),
+        FestivalTemplate(
+            id = "mahashivratri",
+            gujaratiTitle = "મહાશિવરાત્રી ભક્તિ",
+            englishTitle = "Mahashivratri Har Har Mahadev",
+            emoji = "🔱",
+            category = ShayariCategory.DEVOTIONAL,
+            mood = ShayariMood.RADHA_KRISHNA_BHAKTI,
+            promptHint = "મહાદેવની અસીમ કૃપા, કૈલાશની શાંતિ અને શિવભક્તિ પર આધારિત ગુજરાતી શાયરી",
+            hashtags = listOf("#Mahashivratri", "#HarHarMahadev", "#Bholenath", "#GujaratiBhakti", "#Shorts")
+        ),
+        FestivalTemplate(
+            id = "uttarayan",
+            gujaratiTitle = "ઉત્તરાયણ પતંગ ઉત્સવ",
+            englishTitle = "Uttarayan Kite Joy",
+            emoji = "🪁",
+            category = ShayariCategory.LIFE,
+            mood = ShayariMood.SUNRISE_HOPE,
+            promptHint = "ઉત્તરાયણ: આકાશમાં ઊંચે ઉડતી પતંગ અને જીવનના સપનાઓની દોર પર ગુજરાતી શાયરી",
+            hashtags = listOf("#Uttarayan", "#MakarSankranti", "#GujaratiShayari", "#KiteFestival", "#Shorts")
+        ),
+        FestivalTemplate(
+            id = "holi",
+            gujaratiTitle = "હોળી-ધૂળેટી રંગોત્સવ",
+            englishTitle = "Holi Colors of Love",
+            emoji = "🎨",
+            category = ShayariCategory.ROMANTIC,
+            mood = ShayariMood.ROMANTIC_BLOSSOM,
+            promptHint = "હોળી-ધૂળેટી: પ્રેમના ગુલાલ, રાધા-શ્યામના રંગ અને મનના મેળાપ પર ગુજરાતી શાયરી",
+            hashtags = listOf("#Holi", "#Dhuleti", "#Rangotsav", "#GujaratiRomantic", "#Shorts")
+        ),
+        FestivalTemplate(
+            id = "friendship_day",
+            gujaratiTitle = "દોસ્તી દિવસ સ્પેશિયલ",
+            englishTitle = "Friendship Day Special",
+            emoji = "🤝",
+            category = ShayariCategory.FRIENDSHIP,
+            mood = ShayariMood.FESTIVE_UTSAV,
+            promptHint = "સાચી દોસ્તી, વિશ્વાસ અને જીવનભરનો સાથ નિભાવતા મિત્રો માટે દિલથી ગુજરાતી શાયરી",
+            hashtags = listOf("#FriendshipDay", "#DostiShayari", "#GujaratiDosti", "#Yari", "#Shorts")
+        ),
+        FestivalTemplate(
+            id = "valentine_love",
+            gujaratiTitle = "પ્રેમ ઉત્સવ સ્પેશિયલ",
+            englishTitle = "Pure Love Special",
+            emoji = "❤️",
+            category = ShayariCategory.LOVE,
+            mood = ShayariMood.ROMANTIC_BLOSSOM,
+            promptHint = "નિઃસ્વાર્થ પ્રેમ, હૃદયની લાગણી અને મધુર યાદો પર આધારિત ગુજરાતી રોમેન્ટિક શાયરી",
+            hashtags = listOf("#LoveShayari", "#GujaratiPrem", "#RomanticShorts", "#GujaratiShayari", "#Shorts")
+        )
+    )
+}
+
 enum class ReelStatus(val displayLabel: String) {
     DRAFT("Draft"),
     PENDING_APPROVAL("Pending Approval"),
@@ -318,6 +513,12 @@ data class ReelItem(
     val watermarkText: String = "@mr_parmar_2007_",
     val subscribeOutro: Boolean = true,
     val localVideoPath: String? = null,
+    val customBackgroundPath: String? = null,
+    val moodId: String = "",
+    val hookLine: String = "",
+    val titleVariations: List<String> = emptyList(),
+    val bestPostingTime: String = "",
+    val festivalTag: String = "",
     val status: String = ReelStatus.PENDING_APPROVAL.name,
     val scheduledPublishAt: String? = null,
     val youtubeVideoId: String? = null,
@@ -332,6 +533,7 @@ data class ReelItem(
     fun categoryEnum(): ShayariCategory = ShayariCategory.fromId(categoryId)
     fun themeEnum(): ReelBackgroundTheme = ReelBackgroundTheme.fromKey(backgroundTheme)
     fun animationEnum(): TextAnimationStyle = TextAnimationStyle.fromKey(animationStyle)
+    fun moodEnum(): ShayariMood = if (moodId.isNotBlank()) ShayariMood.fromId(moodId) else ShayariMood.defaultFor(categoryEnum())
     fun statusEnum(): ReelStatus = ReelStatus.fromKey(status)
 
     fun engagementRatePercent(): Double {
@@ -356,6 +558,12 @@ data class ReelItem(
             "watermarkText" to watermarkText.ifBlank { "@mr_parmar_2007_" }.take(80),
             "subscribeOutro" to subscribeOutro,
             "localVideoPath" to localVideoPath?.take(500),
+            "customBackgroundPath" to customBackgroundPath?.takeIf { it.isNotBlank() }?.take(500),
+            "moodId" to moodId.ifBlank { moodEnum().id }.take(50),
+            "hookLine" to hookLine.take(160),
+            "titleVariations" to titleVariations.take(5),
+            "bestPostingTime" to bestPostingTime.take(120),
+            "festivalTag" to festivalTag.take(80),
             "status" to if (status == ReelStatus.DRAFT.name) ReelStatus.DRAFT.name else ReelStatus.PENDING_APPROVAL.name,
             "viewsCount" to 0L,
             "likesCount" to 0L,
