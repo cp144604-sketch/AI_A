@@ -80,6 +80,7 @@ import com.example.viewmodel.AiReelsViewModel
 import com.example.viewmodel.StudioPlatformBridge
 import com.example.youtube.YouTubeApiClient
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
@@ -120,12 +121,37 @@ internal fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
 }
 
 @Composable
-fun AppNavigation(auth: FirebaseAuth = Firebase.auth) {
+fun AppNavigation(authOverride: FirebaseAuth? = null) {
+    val context = LocalContext.current
+    val auth = remember(authOverride, context) {
+        authOverride ?: run {
+            if (FirebaseApp.getApps(context).isEmpty()) {
+                runCatching { FirebaseApp.initializeApp(context) }
+            }
+            if (FirebaseApp.getApps(context).isNotEmpty()) {
+                runCatching { Firebase.auth }.getOrNull()
+            } else {
+                null
+            }
+        }
+    }
+
+    if (auth == null) {
+        AuthScreen(
+            firebaseConfigured = false,
+            onAuthSuccess = {}
+        )
+        return
+    }
+
     val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
     val user = currentUser
 
     if (user == null) {
-        AuthScreen(onAuthSuccess = { /* AuthStateListener drives transition */ })
+        AuthScreen(
+            firebaseConfigured = true,
+            onAuthSuccess = { /* AuthStateListener drives transition */ }
+        )
     } else {
         key(user.uid) {
             AuthenticatedStudioShell(currentUserId = user.uid)

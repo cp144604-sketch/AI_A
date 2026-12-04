@@ -58,22 +58,30 @@ import com.example.ui.theme.NotoSerifGujaratiFamily
 
 @Composable
 fun AuthScreen(
+    firebaseConfigured: Boolean = true,
     onAuthSuccess: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
     var isLoading by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(Unit) {
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = credentialManager,
-            onAuthSuccess = onAuthSuccess,
-            onUnauthenticated = { /* Stay on sign-in screen */ },
-            scope = scope
+    var errorMessage by remember(firebaseConfigured) {
+        mutableStateOf(
+            if (firebaseConfigured) null
+            else "આ APK માં Firebase કન્ફિગરેશન (app/google-services.json) ખૂટે છે. GitHub માં app/google-services.json ઉમેરીને ફરી બિલ્ડ કરો જેથી Google Login અને AI ચાલુ થાય."
         )
+    }
+
+    LaunchedEffect(firebaseConfigured) {
+        if (firebaseConfigured) {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                onAuthSuccess = onAuthSuccess,
+                onUnauthenticated = { /* Stay on sign-in screen */ },
+                scope = scope
+            )
+        }
     }
 
     Box(
